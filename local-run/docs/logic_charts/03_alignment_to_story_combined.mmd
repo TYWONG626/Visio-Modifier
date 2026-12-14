@@ -1,0 +1,90 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '10px'}}}%%
+flowchart TB
+  START(["One compare row"]) --> Q1{"Soft port, no certified port?"}
+  START2(["Visio-only row"]) --> A_VO
+  Q1 -->|Yes| A_SOFT["alignment: SOFT_VISIO_PORT_REVIEW"]
+  Q1 -->|No| Q2{"reach_split and not paired?"}
+  Q2 -->|Yes| A_SPLIT["alignment: REACH_SPLIT_REVIEW"]
+  Q2 -->|No| Q3{"source_conflict?"}
+  Q3 -->|Yes| A_SRC["alignment: SOURCE_CONFLICT_REVIEW"]
+  Q3 -->|No| Q4{"mac_conflict?"}
+  Q4 -->|Yes| A_MAC["alignment: MAC_CONFLICT_REVIEW"]
+  Q4 -->|No| Q5{"Paired to Visio?"}
+  Q5 -->|No| A_UNP["alignment: unpaired branch<br/>DUP / IDENTITY / SAME_IP / DO_NOT_ADD<br/>ENABLE_LLDP / ADD_TO_VISIO / GLUE / REVIEW"]
+  Q5 -->|Yes| A_PAIR["alignment: paired branch<br/>same place through the AP number, then certified edit,<br/>then ALIGNED or SWITCH_DIFF, then missing port,<br/>then ENABLE_LLDP, else REVIEW. Weak glue is not its own class"]
+
+  A_SOFT --> HUB
+  A_SPLIT --> HUB
+  A_SRC --> HUB
+  A_MAC --> HUB
+  A_UNP --> HUB
+  A_PAIR --> HUB
+  A_VO["alignment: VISIO_ONLY_REVIEW"] --> HUB
+
+  HUB["alignment_bucket is set<br/>Phase 1 done"] --> P2A["Phase 2a Part A migration<br/>may set story now and lock"]
+
+  P2A --> L1{"story_bucket already set?"}
+  L1 -->|Yes| DONE(["bucket = story_bucket<br/>alignment unchanged"])
+  L1 -->|No| P2B["Phase 2b dead / unreachable tag<br/>no separate New AP bucket"]
+
+  P2B --> L2{"story set?"}
+  L2 -->|Yes| DONE
+  L2 -->|No| P3["Phase 3 fallback map"]
+
+  P2A -.->|wins| MIG["story: Firm Migration or Potential migration<br/>both offline / DNAC old NCE new<br/>both up Review"]
+
+  MIG --> DONE
+
+  P3 --> O1{"reach_split?"}
+  O1 -->|Yes| S1["story: Review status split"]
+  O1 -->|No| O2{"down paired?"}
+  O2 -->|Yes| S2["story: Unreachable on Visio tag"]
+  O2 -->|No| MAP
+
+  MAP["Read alignment_bucket"] --> MAPT
+
+  MAPT["alignment to story mapping"] --> M1["SOFT_VISIO_PORT to Review soft port"]
+  MAPT --> M2["REACH_SPLIT to Review status split"]
+  MAPT --> M3["SOURCE_CONFLICT to Review source conflict"]
+  MAPT --> M4["MAC_CONFLICT to Review MAC mismatch"]
+  MAPT --> M5["VISIO_GLUE_REVIEW is not given the weak-link label. Soft rows already took a soft-name or soft-port label. A leftover is plain Review"]
+  MAPT --> M6["MANUAL_PORT to Review add port"]
+  MAPT --> M7["IDENTITY_SPLIT to Review name split"]
+  MAPT --> M8["SAME_SOURCE_DUP to Review duplicate name"]
+  MAPT --> M9["SAME_IP_CROSS to Review same IP"]
+  MAPT --> M10["ALIGNED or SWITCH_DIFF to Aligned with Visio"]
+  MAPT --> M11["SWITCH_DIFF plus reach_split to Review status split"]
+  MAPT --> M12["ENABLE_LLDP to Enable LLDP"]
+  MAPT --> M13["AUTO_EDIT_READY to Pending modify Visio"]
+  MAPT --> M14["DO_NOT_ADD to Dead AP"]
+  MAPT --> M15["ADD_TO_VISIO to Active AP add"]
+  MAPT --> M16["VISIO_ONLY to Visio only"]
+
+  M1 --> DONE
+  M2 --> DONE
+  M3 --> DONE
+  M4 --> DONE
+  M5 --> DONE
+  M6 --> DONE
+  M7 --> DONE
+  M8 --> DONE
+  M9 --> DONE
+  M10 --> DONE
+  M11 --> DONE
+  M12 --> DONE
+  M13 --> DONE
+  M14 --> DONE
+  M15 --> DONE
+  M16 --> DONE
+  S1 --> DONE
+  S2 --> DONE
+  DONE --> ICO{"ap_icon is no on this Visio row? Any site"}
+  ICO -->|Yes| SUF["bucket = that action; Review missing AP icon<br/>story_bucket stays the action"]
+  ICO -->|No| OUT["bucket stays the action"]
+
+  classDef align fill:#e3f2fd,stroke:#1565c0,color:#111111
+  classDef story fill:#e8f5e9,stroke:#2e7d32,color:#111111
+  classDef hub fill:#fff8e1,stroke:#f9a825,color:#111111
+  class A_SOFT,A_SPLIT,A_SRC,A_MAC,A_UNP,A_PAIR,A_VO align
+  class S1,S2,MIG,M1,M2,M3,M4,M5,M6,M7,M8,M9,M10,M11,M12,M13,M14,M15,M16 story
+  class HUB,P2A,P2B,P3,MAPT hub

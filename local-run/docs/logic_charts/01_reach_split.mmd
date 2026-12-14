@@ -1,0 +1,11 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart TD
+  R["One catalog or compare row"] --> P["For each source present:<br/>Cisco DNA Center, Huawei NCE, LLDP"]
+  P --> S["Classify each status as up or down"]
+  S --> U{"At least one up<br/>and at least one down?"}
+  U -->|No| E["reach_split column stays empty"]
+  U -->|Yes| F["reach_split = example<br/>LLDP up vs Cisco DNA Center down"]
+  F --> B1["If row is not paired to Visio:<br/>alignment_bucket = REACH_SPLIT_REVIEW"]
+  F --> B2["If row is paired:<br/>alignment may stay ALIGNED or SWITCH_DIFF<br/>bucket still becomes Review status split"]
+  B1 --> NB["Do not use Dead AP while reach_split is set"]
+  B2 --> NB

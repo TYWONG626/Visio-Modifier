@@ -1,0 +1,68 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '10px'}}}%%
+flowchart TD
+  A["apply_story, in this order"] --> P["Migration pairs, both-offline, one-row DNAC old NCE new, then one new AP per old AP"]
+  P --> LAB1["Labels: Migration old AP, Migration new AP, Potential migration old AP, Potential migration new AP, Migration both sources offline, Migration DNAC old NCE new, Review both up"]
+  LAB1 --> LIVE{"An up row shares an IP with a migration row of a different name?"}
+  LIVE -->|Yes| LAB2["Review shared IP, migration on another row, confirm the live AP"]
+  LIVE -->|No| DEAD{"DNAC-only down, no similar peer, and no story yet?"}
+  LAB2 --> FB
+  DEAD -->|On Visio and reach_split| SPLIT["Review status split"]
+  DEAD -->|On Visio, no reach_split| TAG["Unreachable on Visio, check decom or unreachable tag"]
+  DEAD -->|Not on Visio and reach_split| SPLIT
+  DEAD -->|Not on Visio, no reach_split| DED["Dead AP, do not add in Visio"]
+  DEAD -->|No| FB["Fallback, only when story is still empty"]
+  SPLIT --> ICON
+  TAG --> ICON
+  DED --> ICON
+  FB --> F1{"reach_split?"}
+  F1 -->|Yes| SPLIT
+  F1 -->|No| F2{"alignment is ENABLE_LLDP?"}
+  F2 -->|Yes| LL["Enable LLDP"]
+  F2 -->|No| F3{"Down and not paired?"}
+  F3 -->|Yes| DED
+  F3 -->|No| F4{"Down and paired?"}
+  F4 -->|Yes| TAG
+  F4 -->|No| F5{"Soft name and soft port?"}
+  F5 -->|Yes| BOTH["Review soft name pair and soft port link"]
+  F5 -->|No| F6{"Soft name only?"}
+  F6 -->|Yes| SN["Review soft name pair"]
+  F6 -->|No| F7{"Soft port only?"}
+  F7 -->|Yes| SP["Review soft port link"]
+  F7 -->|No| F8{"Up and not paired?"}
+  F8 -->|Yes| ACT["Active AP, add in Visio"]
+  F8 -->|No| F9{"alignment is ALIGNED or SWITCH_DIFF_REVIEW?"}
+  F9 -->|Yes| AL["Aligned with Visio"]
+  F9 -->|No| F10{"alignment is VISIO_ONLY_REVIEW?"}
+  F10 -->|Yes| VO["Visio only"]
+  F10 -->|No| MAP["Else map the alignment class"]
+  MAP --> M1["SOURCE_CONFLICT_REVIEW to Review source uplink conflict"]
+  MAP --> M2["MAC_CONFLICT_REVIEW to Review MAC mismatch"]
+  MAP --> M3["MANUAL_PORT_ON_VISIO to Review add port on drawing"]
+  MAP --> M4["IDENTITY_SPLIT_REVIEW to Review same name, IP or MAC split"]
+  MAP --> M5["SAME_SOURCE_DUP_REVIEW to Review same-source duplicate name"]
+  MAP --> M6["SAME_IP_CROSS_NAME_REVIEW to Review same IP, another catalog name"]
+  MAP --> M7["SOFT_VISIO_PORT_REVIEW to Review soft port link"]
+  MAP --> M8["REACH_SPLIT_REVIEW to Review status split"]
+  MAP --> M9["Anything left, including VISIO_GLUE_REVIEW, to plain Review"]
+  M9 --> PEN{"alignment is AUTO_EDIT_READY and the story is plain Review, and it is not a migration label?"}
+  LL --> PEN
+  BOTH --> PEN
+  SN --> PEN
+  SP --> PEN
+  ACT --> PEN
+  AL --> PEN
+  VO --> PEN
+  M1 --> PEN
+  M2 --> PEN
+  M3 --> PEN
+  M4 --> PEN
+  M5 --> PEN
+  M6 --> PEN
+  M7 --> PEN
+  M8 --> PEN
+  PEN -->|Yes| PEND["Pending to modify in Visio"]
+  PEN -->|No| KEEP["Keep the story. A non-review story can still gain a pending note in story_detail"]
+  PEND --> ICON{"ap_icon is no?"}
+  KEEP --> ICON
+  ICON -->|Yes| SUF["bucket is the action, then the missing-icon review. story_bucket stays the action"]
+  ICON -->|No| OUT["bucket equals story_bucket"]

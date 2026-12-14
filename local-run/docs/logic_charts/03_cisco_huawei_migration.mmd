@@ -1,0 +1,32 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart TD
+  A["Two catalog rows in one IP / place group"] --> OFF{"Both unreachable, identical AP name,<br/>Cisco side vs Huawei side?"}
+  OFF -->|Yes| MBO["Migration both sources offline"]
+  OFF -->|No| SP{"should_pair?"}
+  SP -->|No| SKIP["Not a migration pair"]
+  SP -->|Yes| ADMIT{"Admission for up/down pair"}
+  ADMIT --> MAC{"MAC evidence:<br/>not same MAC on both when both known"}
+  MAC -->|Fail| SKIP
+  MAC -->|Pass| FIRMCHK{"Firm path?<br/>_migration_ap_names_match_100<br/>AND shared IP on row"}
+  FIRMCHK -->|Yes| UD1{"One up, one down?"}
+  UD1 -->|Yes| FIRM["Migration old AP + Migration new AP"]
+  FIRMCHK -->|No| POTCHK{"Potential path?<br/>_migration_potential_pair_ok"}
+  POTCHK -->|No| SKIP
+  POTCHK -->|Yes| UD2{"One up, one down?"}
+  UD2 -->|Both up| BU["Review both up, not migration"]
+  UD2 -->|Not one-and-one| SKIP
+  UD2 -->|Yes| POT["Potential migration old + new"]
+  FIRM --> ONE{"1:1 twin lock<br/>one new per down old"}
+  POT --> ONE
+  ONE -->|Extra live row| ACT["Active add Visio / Review"]
+  subgraph POTWHY["Potential examples (not firm)"]
+    P1["Same migration name, IPs do not overlap<br/>(e.g. Gym_Rm_1 vs Gym_Rm1)"]
+    P2["Shared IP, strong room description match"]
+    P3["DC-R2509 vs IDF-R3: shared IP,<br/>same site/floor/AP index, Cisco/Huawei"]
+  end
+  POT -.-> POTWHY
+  subgraph NAMES["Migration-only name tweak"]
+    N1["Visio pairing uses strict AP name"]
+    N2["Migration uses _migration_ap_names_match_100<br/>folds optional _ before trailing room digit"]
+  end
+  FIRMCHK -.-> NAMES

@@ -1,0 +1,11 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333'}}}%%
+flowchart TD
+  AP["Visio AP text and page legend"] --> EX{"Explicit Cisco or Huawei word, or SKU?"}
+  EX -->|Cisco AIR-AP, Catalyst, C9xxx on the AP| C["visio_vendor = Cisco"]
+  EX -->|Huawei AirEngine, 8771, or 6761 on an AP legend| H["visio_vendor = Huawei"]
+  EX -->|Switch chassis only, such as S5755 or C9300| U2["Not an AP vendor. Switch text does not confirm Cisco or Huawei"]
+  EX -->|Page legend says one vendor| LEG["Use the legend when the shape itself is silent"]
+  EX -->|Still unclear| U["Unknown<br/>step 03 does not prefer a vendor"]
+  C --> CONF["Confidence: confirmed vs inferred"]
+  H --> CONF
+  LEG --> CONF

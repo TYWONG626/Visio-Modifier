@@ -1,0 +1,24 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart TD
+  S["alignment_bucket is already set"] --> MIG["Part A sets migration labels and locks them"]
+  MIG --> ONE["One Migration new AP per down old AP"]
+  ONE --> LIVE{"Up row, different name, same IP as a migration row?"}
+  LIVE -->|Yes| SH["Review shared IP, migration on another row"]
+  LIVE -->|No| ND{"DNAC-only down, no similar peer, story still empty?"}
+  SH --> FB
+  ND -->|Yes| DEAD["On Visio: unreachable tag, or status split when reach_split is set. Not on Visio: Dead AP, or status split"]
+  ND -->|No| FB["Fallback only if story is still empty"]
+  DEAD --> PEN
+  FB --> RS{"reach_split?"}
+  RS -->|Yes| SPL["Review status split"]
+  RS -->|No| ORD["Then: Enable LLDP, down unpaired is Dead AP, down paired is the unreachable tag, soft name and soft port labels, up unpaired is Active AP add"]
+  ORD --> MAP["Then ALIGNED or SWITCH_DIFF is Aligned with Visio. VISIO_ONLY is Visio only. Other alignment classes map to their Review label. Leftovers, including VISIO_GLUE_REVIEW, are plain Review"]
+  SPL --> PEN
+  MAP --> PEN{"AUTO_EDIT_READY and the story is plain Review, not migration?"}
+  PEN -->|Yes| PEND["Pending to modify in Visio"]
+  PEN -->|No| KEEP["Keep that story"]
+  PEND --> ICO
+  KEEP --> ICO
+  ICO{"ap_icon is no on this Visio row?"}
+  ICO -->|Yes| LAY["bucket is that action plus the missing-icon review. story_bucket stays the action"]
+  ICO -->|No| OUT["bucket stays the action"]

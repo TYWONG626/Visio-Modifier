@@ -1,0 +1,10 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart TB
+  ROW["One row in the step 03 workbook"] --> Q1{"Question 1:<br/>Does catalog match the drawing?"}
+  Q1 --> A["Technical column: alignment_bucket<br/>example: ALIGNED, AUTO_EDIT_READY, REACH_SPLIT_REVIEW"]
+  ROW --> Q2{"Question 2:<br/>What should a person do first?"}
+  Q2 --> B["Human column: bucket<br/>example: Aligned with Visio, Migration old AP, Review status split"]
+  A --> NOTE["alignment_bucket is set first<br/>by classify_row in the compare step"]
+  B --> NOTE2["bucket is set second<br/>by apply_story — migration can override"]
+  NOTE --> FLOW["See chart: alignment_to_story_combined"]
+  NOTE2 --> FLOW

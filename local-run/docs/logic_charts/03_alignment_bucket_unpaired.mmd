@@ -1,0 +1,16 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '10px'}}}%%
+flowchart TD
+  START["Not hard-paired. Shared gates already passed"] --> SOFT{"Soft name or soft port hint?"}
+  SOFT -->|Yes, a name or port change is recommended| GLUE["VISIO_GLUE_REVIEW"]
+  SOFT -->|Yes, no uplink and controller is up| EL0["ENABLE_LLDP"]
+  SOFT -->|Yes, otherwise| RV0["REVIEW"]
+  SOFT -->|No| ID{"Identity class"}
+  ID -->|same_source_name_conflict and this row is the stale twin| DUP["SAME_SOURCE_DUP_REVIEW"]
+  ID -->|DNAC-only, DNAC is up, not decom or under maintenance, split from a different MAC| SC["SOURCE_CONFLICT_REVIEW"]
+  ID -->|split_out_name_ip_mac_conflict and this row is the stale twin| SPL["IDENTITY_SPLIT_REVIEW"]
+  ID -->|same_ip_related or same_name_ap_needs_person| SIP["SAME_IP_CROSS_NAME_REVIEW"]
+  ID -->|None of those| DOWN{"Treat as down, and reach_split is empty?<br/>Down means the controller is down,<br/>or the row is DNAC-only and DNAC is down"}
+  DOWN -->|Yes| DEAD["DO_NOT_ADD_UNREACHABLE"]
+  DOWN -->|No, controller is up and there is no trusted uplink| EL["ENABLE_LLDP"]
+  DOWN -->|No, controller is up and an uplink exists| ADD["ADD_TO_VISIO"]
+  DOWN -->|Reachability unknown| REV["REVIEW"]

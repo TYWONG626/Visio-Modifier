@@ -1,0 +1,22 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '10px'}}}%%
+flowchart TD
+  ROW["One compare row"] --> SOFTP{"Soft port on the drawing and no certified port?"}
+  SOFTP -->|Yes| SPR["SOFT_VISIO_PORT_REVIEW"]
+  SOFTP -->|No| RS{"reach_split and not paired?"}
+  RS -->|Yes| RSR["REACH_SPLIT_REVIEW"]
+  RS -->|No| SC{"source_conflict on the uplink?"}
+  SC -->|Yes| SCR["SOURCE_CONFLICT_REVIEW"]
+  SC -->|No| MC{"mac_conflict?"}
+  MC -->|Yes| MCR["MAC_CONFLICT_REVIEW"]
+  MC -->|No| PR{"Hard paired?"}
+  PR -->|Yes| PAIRED["Paired order: same place through the AP number with the same IP and port, then a certified edit, then 100 percent name and exact port, then a missing port, then no uplink, else REVIEW. Weak glue is not its own class"]
+  PR -->|Soft hint, not hard paired| SOFT["Recommended change: VISIO_GLUE_REVIEW. No uplink and up: ENABLE_LLDP. Else REVIEW"]
+  PR -->|No Visio pair| ID{"Identity, then reachability"}
+  ID -->|Stale same-source duplicate| DUP["SAME_SOURCE_DUP_REVIEW"]
+  ID -->|DNAC up, split from a different MAC| SCR2["SOURCE_CONFLICT_REVIEW"]
+  ID -->|Stale same-name split| SPL["IDENTITY_SPLIT_REVIEW"]
+  ID -->|Shared IP, another catalog name| SIP["SAME_IP_CROSS_NAME_REVIEW"]
+  ID -->|Down, or DNAC-only and DNAC is down, and no reach_split| DEAD["DO_NOT_ADD_UNREACHABLE"]
+  ID -->|Up, no uplink| ELL["ENABLE_LLDP"]
+  ID -->|Up, with uplink| ADD["ADD_TO_VISIO"]
+  ID -->|Reachability unknown| REV["REVIEW"]

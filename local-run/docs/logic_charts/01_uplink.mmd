@@ -1,0 +1,14 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart TD
+  U["pick_live_uplink<br/>DNAC CDP neighbor, NCE has no switch port, LLDP neighbor"] --> A{"NCE up AND DNAC down?"}
+  A -->|Yes, LLDP neighbor not down| L1["Use LLDP switch and port"]
+  A -->|Yes, no LLDP neighbor| BL["Blank port<br/>do not use the down CDP neighbor"]
+  A -->|No| B{"DNAC down AND LLDP neighbor usable?"}
+  B -->|Yes| L2["Use LLDP"]
+  B -->|No| C{"DNAC neighbor usable and DNAC not down?"}
+  C -->|Yes| D1["Use DNAC CDP neighbor<br/>skip AP own Gi0 and AP-looking hostnames"]
+  C -->|No| D{"LLDP neighbor usable?"}
+  D -->|Yes| L3["Use LLDP<br/>unless mixed-age export prefers a live DNAC CDP neighbor"]
+  D -->|No| PREF{"Mixed-age run still has a DNAC neighbor that is not down?"}
+  PREF -->|Yes| D2["Use that DNAC neighbor"]
+  PREF -->|No| BL2["Blank. A down-only CDP neighbor is not trusted"]

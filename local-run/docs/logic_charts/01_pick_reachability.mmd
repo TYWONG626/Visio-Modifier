@@ -1,0 +1,16 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart TD
+  START["pick_controller_reachability"] --> XV{"topology starts with cross_ AND AP is in LLDP?"}
+  XV -->|Yes| LL["Use LLDP status<br/>blank LLDP status becomes Up<br/>status_valid only if up"]
+  XV -->|No| DUAL{"Both DNAC and NCE present?"}
+  DUAL -->|Yes, exactly one lifecycle-tainted| DROP["Drop the tainted side<br/>Under Maintenance, decom, test-style tags"]
+  DUAL -->|No| SRC
+  DROP --> SRC{"Not both DNAC and NCE on the row, and same_cisco or same_huawei, and a controller status remains?"}
+  SRC -->|Yes| PREF["same_cisco prefers DNAC<br/>same_huawei prefers NCE<br/>return that status"]
+  SRC -->|No| ST{"Any controller status left?"}
+  ST -->|Up exists| UP["Return an up status<br/>rank: matching vendor, then DNAC, then NCE<br/>status_valid = yes"]
+  ST -->|Only down| DOWN["Return a down status, same rank<br/>status_valid = no"]
+  ST -->|Only unknown| UNK["Return unknown status<br/>status_valid = no"]
+  ST -->|None| LL2{"LLDP status present?"}
+  LL2 -->|Yes| LLR["LLDP last resort<br/>status_valid only on cross-vendor"]
+  LL2 -->|No| NONE["Empty status"]
