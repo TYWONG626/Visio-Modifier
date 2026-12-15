@@ -1,22 +1,50 @@
-This folder is enough to host the webpage. You do not need local-run.
+# Visio-Modifier
 
-  Client\    optional upload script. Put your four files in Client\inputs.
-  Server\    the program, the guides, and the flowcharts.
+This download is the server version. It hosts the webpage that compares Cisco DNA Center (DNAC), Huawei NCE, and LLDP with Visio LAN drawings, then can update text on those drawings.
 
-Open CMD in Server. Use 64-bit Python 3.10 or newer.
+Use 64-bit Python 3.10 or newer. DNAC, NCE, LLDP, and the Visio zip are not in this download. You add those files after you unzip.
 
-  cd Server
-  pip install -r requirements.txt
-  python -c "import secrets; print(secrets.token_urlsafe(32))"
-  set API_KEY=paste-the-string-here
-  python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+| Folder | What it is |
+|--------|------------|
+| `server-run\Server` | The program. Start it here. |
+| `server-run\Client` | Where you put the input files, and where you run `prepare_inputs.py`. |
 
-Leave that window open. On this PC open http://127.0.0.1:8000/docs and click Authorize. The header name is X-API-Key. Paste the same key.
+## 1. Start the server
 
-Upload four files on POST /run-to-compare: a zip of the Visio drawings, a DNAC export, an NCE export, and an LLDP neighbors Excel. The page cannot convert an LLDP JSON file. Convert it first with Server\data\LLDP\LLDP_JSON_to_Excel.py, then upload the Excel.
+Open **PowerShell** in `server-run\Server`. Leave this window open.
 
-Another computer on the same network uses http://<this PC's IPv4>:8000/docs. Run ipconfig and read IPv4 Address.
+```powershell
+pip install -r requirements.txt
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:API_KEY="paste-the-string-here"
+python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
 
-To stop the server, press Ctrl+C in that window. A restart forgets job ids that were only in memory.
+`python -c` prints a long key. Copy that key into `$env:API_KEY="..."`, then run the uvicorn line.
 
-Step rules are in Server\README.md. Flowcharts are in Server\docs.
+On this PC open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Click **Authorize** and paste the same key. The header name is `X-API-Key`.
+
+Another computer on the same network uses `http://<this PC's IPv4>:8000/docs`. In PowerShell run `ipconfig` and read **IPv4 Address**.
+
+To stop the server, click that window and press **Ctrl+C**.
+
+## 2. Put the input files in Client\inputs
+
+Open a second PowerShell window in `server-run\Client`. Put your files in `Client\inputs`. Keep the original file names. The name must show which source it is.
+
+| File | Name contains |
+|------|----------------|
+| Visio zip | `visio.zip` |
+| DNAC export, CSV or Excel | `dnac` or `Devices` |
+| NCE export, CSV or Excel | `nce` or `deviceinfo` |
+| LLDP JSON, or the neighbors Excel | `lldp` |
+
+Then run:
+
+```powershell
+python prepare_inputs.py
+```
+
+Dated copies are written to `Client\inputs\by_date`. One folder per collection day, with `DNAC`, `NCE`, and `LLDP` inside it.
+
+The guides and flowcharts are in `server-run\Server\docs`. Step-by-step pipeline rules are in `server-run\Server\README.md`.
