@@ -1,0 +1,12 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333'}}}%%
+flowchart TD
+  S["Raw status text from DNAC, NCE, or LLDP"] --> E{"Blank or NA?"}
+  E -->|Yes| U["unknown"]
+  E -->|No| UP{"Reachable, Up, Online, Normal, Managed, Connected?"}
+  UP -->|Yes| UPP["up"]
+  UP -->|No| DN{"Unreachable, Down, Offline, Dead, Non-registered, Unmanaged, or not reachable?"}
+  DN -->|Yes| DNN["down"]
+  DN -->|No| H{"Contains unreach / down / offline, or non-registered?"}
+  H -->|down words| DNN
+  H -->|reach word| UPP
+  H -->|else| U

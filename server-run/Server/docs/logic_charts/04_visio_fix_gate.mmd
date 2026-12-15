@@ -1,0 +1,21 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333'}}}%%
+flowchart TD
+  R["Compare row"] --> P{"Paired to a Visio shape?"}
+  P -->|No| NO["visio_fix_ready = no"]
+  P -->|Yes| C1{"source_conflict or mac_conflict?"}
+  C1 -->|Yes| NO
+  C1 -->|No| C2{"Story blocks auto-write?<br/>Migration old, potential migration old,<br/>both offline, DNAC old NCE new,<br/>Dead AP, Visio only, or any Review"}
+  C2 -->|No| C3{"alignment_bucket is AUTO_EDIT_READY<br/>or SWITCH_DIFF_REVIEW,<br/>or the story is Pending to modify in Visio?"}
+  C2 -->|Yes| EX{"Story is exactly Review,<br/>and the port is the same interface<br/>with only a space or extra slash<br/>and the interface shape id is known?"}
+  EX -->|No| NO
+  C3 -->|No| PORT{"That same-interface port typo<br/>has an interface shape id?"}
+  PORT -->|No| NO
+  EX -->|Yes| DROP["Drop types that must not auto-write<br/>detect-only glue drops name, IP, and path separators<br/>suspect or typo IP pairing drops IP<br/>a port write needs an interface shape id"]
+  PORT -->|Yes| DROP
+  C3 -->|Yes| DROP
+  DROP --> LEFT{"Any problem type still allowed?"}
+  LEFT -->|No| NO
+  LEFT -->|Yes| YES["visio_fix_ready = yes"]
+  YES --> USE["Step 04 reads the 03 workbook<br/>and copies shape ids from 02a Links<br/>a blank IP read with an IP becomes exact<br/>pairing is not run again"]
+  USE --> COPY["Copy the Visio tree into work CDN<br/>log prints every 10 files"]
+  COPY --> APP["Write the selected text on the copy only<br/>AP name, IPv4, interface port, path separators<br/>original drawings folder stays unchanged"]

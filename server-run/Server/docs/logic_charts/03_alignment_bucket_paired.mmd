@@ -1,0 +1,16 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '10px'}}}%%
+flowchart TD
+  START["Hard-paired row. Shared gates already passed"] --> STEM{"Name matches through the AP number,<br/>port status is exact, and the Visio IP equals the trusted IP?"}
+  STEM -->|Yes| AE1["AUTO_EDIT_READY<br/>weak glue does not block this"]
+  STEM -->|No| EDIT{"Catalog asks for a name or port change,<br/>glue is certified, and the link is not detect-only?"}
+  EDIT -->|Yes| AE2["AUTO_EDIT_READY"]
+  EDIT -->|No| MATCH{"Name score is 100 and port status is exact?"}
+  MATCH -->|Yes, switch text differs| SD["SWITCH_DIFF_REVIEW<br/>a close switch name stays ALIGNED"]
+  MATCH -->|Yes, switch text does not differ| AL["ALIGNED<br/>a missing icon does not change this class"]
+  MATCH -->|No| MISS{"Port status is Visio missing?"}
+  MISS -->|Yes, no uplink and controller is up| EL1["ENABLE_LLDP"]
+  MISS -->|Yes, no uplink and Visio is confirmed Huawei so NCE is trusted| EL2["ENABLE_LLDP"]
+  MISS -->|Yes, otherwise| MP["MANUAL_PORT_ON_VISIO"]
+  MISS -->|No, no uplink and controller is up| EL3["ENABLE_LLDP"]
+  MISS -->|No, no uplink and Visio is confirmed Huawei so NCE is trusted| EL4["ENABLE_LLDP"]
+  MISS -->|No, otherwise| RV["REVIEW<br/>a weak or detect-only link does not get its own class"]

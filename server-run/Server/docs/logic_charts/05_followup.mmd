@@ -1,0 +1,19 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333'}}}%%
+flowchart TD
+  IN["03 workbook, 02a inventory if present, 04 edit log<br/>same work CDN folder this run wrote"] --> Q{"02a_Visio_Inventory.xlsx on disk?"}
+  Q -->|Yes| BEFORE["Before state is that inventory<br/>drawings are not read again"]
+  Q -->|No| EXTRACT["Read the CDN copy for this run"]
+  BEFORE --> Q2{"03 rows load?"}
+  EXTRACT --> Q2
+  Q2 -->|Yes| NOPAIR["Pairing is not run again<br/>spacing uses the port text on the 03 row"]
+  Q2 -->|No| PAIR["Pair catalog to Visio once"]
+  NOPAIR --> AFTER["After state is the 04 edit log<br/>a write counts only when the log says it stayed on disk"]
+  PAIR --> AFTER
+  AFTER --> CODE{"Follow-up code"}
+  CODE -->|Name, port, IP agree and no open conflict| DONE["Finished"]
+  CODE -->|Shared IP, status split, MAC mismatch, migration confirm| PERSON["Needs a person"]
+  CODE -->|04 wrote text| CONF["Confirm on the drawing"]
+  PERSON --> TAGS["Controller tags shown as decom or under maintenance with source DNAC or NCE"]
+  CONF --> OUT["05 workbook and JSON"]
+  DONE --> OUT
+  TAGS --> OUT

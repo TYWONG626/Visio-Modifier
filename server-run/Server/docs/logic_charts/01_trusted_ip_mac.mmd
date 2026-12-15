@@ -1,0 +1,9 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333'}}}%%
+flowchart TD
+  T["trusted IP and trusted MAC<br/>after down sources are blanked when an up source has a value"] --> TOPO{"topology_class"}
+  TOPO -->|same_cisco| CS["DNAC value if present, else LLDP"]
+  TOPO -->|same_huawei| HW["NCE value if present, else LLDP"]
+  TOPO -->|cross_*| XV["LLDP only<br/>do not borrow the other controller"]
+  TOPO -->|unknown switch vendor| AG{"Every source that has a value agrees?"}
+  AG -->|Yes| ONE["Use that shared value"]
+  AG -->|No| BLANK["Leave trusted value blank"]

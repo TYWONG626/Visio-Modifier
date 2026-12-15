@@ -1,0 +1,12 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333'}}}%%
+flowchart TD
+  M["LLDP chassis MAC vs DNAC MAC and NCE MAC"] --> W{"LLDP MAC present?"}
+  W -->|No| E["mac_verdict empty"]
+  W -->|Yes| C{"Controller MACs on file?"}
+  C -->|None| E
+  C -->|Every controller MAC equals wire MAC| AG["AGREE"]
+  C -->|Both controllers have MAC, only NCE matches| N["NCE<br/>DNAC record is old hardware"]
+  C -->|Both have MAC, only DNAC matches| D["DNAC<br/>NCE record is old hardware"]
+  C -->|Wire MAC matches neither, or only one controller has a MAC and it differs| X["MISMATCH<br/>do not auto-trust IP"]
+  N --> OVR["Display name and vendor follow the matching controller<br/>other controller IP stays in the raw column but is excluded from trusted IP"]
+  D --> OVR

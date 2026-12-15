@@ -1,0 +1,24 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '10px'}}}%%
+flowchart TD
+  START["Choose one reachability line for the catalog row<br/>function: pick_controller_reachability"] --> A{"Is this a cross-vendor case<br/>and is the AP listed in LLDP?"}
+  A -->|Yes| L1["Use LLDP reachability<br/>if LLDP text is empty, treat as Up on the wire"]
+  A -->|No| B{"Are both Cisco DNA Center and Huawei NCE on the row?"}
+  B -->|Yes, only one side has a lifecycle tag| DROP["Ignore the tainted side<br/>Under Maintenance, decommission, test tag"]
+  B -->|Continue| C{"Only one controller on the row<br/>and AP plus switch are same vendor family?"}
+  C -->|Cisco family| D["Prefer Cisco DNA Center status"]
+  C -->|Huawei family| E["Prefer Huawei NCE status"]
+  C -->|No| F{"Among remaining controller statuses"}
+  F -->|Any source says up| UP["Pick an up status<br/>up beats down<br/>status_valid = yes"]
+  F -->|All say down| DOWN["Pick a down status<br/>status_valid = no"]
+  F -->|None left| G{"LLDP status present?"}
+  G -->|Yes| L2["Use LLDP as last resort. status_valid is yes only on a cross-vendor row whose LLDP state is up. A same-vendor last resort stays not valid"]
+  G -->|No| NONE["Leave blank"]
+  DROP --> F
+  L1 --> OUT["This becomes controller_status on the row"]
+  D --> OUT
+  E --> OUT
+  UP --> OUT
+  DOWN --> OUT
+  L2 --> OUT
+  NONE --> OUT
+  OUT --> SPLIT["Separate check: reach_split<br/>if one source up and another down,<br/>fill reach_split note for step 03"]

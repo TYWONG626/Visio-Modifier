@@ -1,0 +1,13 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333'}}}%%
+flowchart TD
+  IN["One physical AP may appear in DNAC, NCE, and LLDP"] --> KEY["Join key: normalized AP name, then IP, then MAC"]
+  KEY --> MERGE["One catalog row keeps raw DNAC_ip, NCE_ip, LLDP_ip, DNAC_mac, NCE_mac, LLDP_mac"]
+  MERGE --> VEND["AP vendor: explicit field, else hostname or SKU<br/>Cisco AIR-AP / Catalyst vs Huawei AirEngine"]
+  VEND --> SW["Switch vendor from trusted neighbor hostname<br/>Cisco C9300 / C2960 vs Huawei S5735"]
+  SW --> TOPO{"topology_class"}
+  TOPO -->|Cisco AP + Cisco switch| SC["same_cisco"]
+  TOPO -->|Huawei AP + Huawei switch| SH["same_huawei"]
+  TOPO -->|Cisco AP + Huawei switch| CX1["cross_cisco_ap_huawei_sw"]
+  TOPO -->|Huawei AP + Cisco switch| CX2["cross_huawei_ap_cisco_sw"]
+  TOPO -->|Both vendors known and they are not Cisco or Huawei as a pair| CX3["cross_other"]
+  TOPO -->|A vendor is missing, or both vendors are the same unknown word| UN["unknown"]

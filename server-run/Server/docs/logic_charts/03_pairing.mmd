@@ -1,0 +1,18 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart TD
+  R["Several catalog rows can score against one Visio shape"] --> SCORE["Name score uses site, floor, closet, AP number, and room description"]
+  SCORE --> GATE{"How many of those five match?"}
+  GATE -->|All five, or a short name whose every present part matches and at least three parts exist| HARD["Score 1.0. A site alias such as ST1 versus SWS is 0.99"]
+  GATE -->|Exactly four of five| LIKELY["Score 0.95. Yellow likely pair, not a full match"]
+  GATE -->|Fewer than four| ZERO["Score 0. No pair"]
+  HARD --> RANK["When more than one row is eligible, higher rank wins"]
+  LIKELY --> RANK
+  RANK --> R1["1. The row is in LLDP"]
+  R1 --> R2["2. The catalog row is up, not down"]
+  R2 --> R3["3. Confirmed drawing vendor fits. Cisco prefers the DNAC side. Huawei prefers the NCE side"]
+  R3 --> R4["4. Lifecycle-clean beats Under Maintenance or decom"]
+  R4 --> R5["5. Higher name score"]
+  R5 --> ONE["One Visio shape and one catalog row. Each is used once"]
+  ONE --> SOFT{"No hard pair, and the name is only close?"}
+  SOFT -->|Yes| HINT["Soft name pair. No automatic Visio write"]
+  SOFT -->|No| UNP["Unpaired catalog row, or a Visio-only shape"]

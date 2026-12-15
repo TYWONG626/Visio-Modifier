@@ -1,0 +1,13 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ffffff', 'primaryTextColor': '#111111', 'primaryBorderColor': '#333333', 'lineColor': '#333333'}}}%%
+flowchart TD
+  A["DNAC export<br/>Cisco DNA Center"] --> C["Step 01 catalog row"]
+  B["NCE export<br/>Huawei iMaster NCE"] --> C
+  L["LLDP neighbor snapshot<br/>access switch"] --> C
+  C --> V["02a Visio inventory<br/>AP name, interface, IP"]
+  V --> VB["02b Visio AP vendor<br/>Cisco or Huawei"]
+  C --> CMP["Step 03 compare"]
+  V --> CMP
+  VB --> CMP
+  CMP --> BKT["bucket + alignment_bucket"]
+  BKT --> F4["Step 04 reads the 03 workbook<br/>text edit only when visio_fix_ready"]
+  F4 --> F5["Step 05 follow-up<br/>before state is 02a when that file exists<br/>otherwise the CDN copy is read<br/>after state is the 04 edit log"]

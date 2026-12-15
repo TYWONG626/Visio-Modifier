@@ -1,0 +1,9 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart TD
+  IN["Visio page: AP label text and page legend"] --> D{"Does the text say Cisco or Huawei,<br/>or show a known AP model number?"}
+  D -->|Cisco examples: AIR-AP, C9130, Catalyst-style legend| C["visio_vendor = Cisco"]
+  D -->|Huawei examples: AirEngine, 6761, 8771 on the legend| H["visio_vendor = Huawei"]
+  D -->|No clear vendor| U["visio_vendor unknown — step 03 does not force a vendor"]
+  C --> USE["Step 03 pairing: when two catalog rows score the same,<br/>prefer the row whose vendor matches the drawing"]
+  H --> USE
+  USE --> NOTE["This does not set the bucket.<br/>It only helps pick the right catalog line."]

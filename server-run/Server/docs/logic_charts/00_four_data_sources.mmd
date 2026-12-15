@@ -1,0 +1,17 @@
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryTextColor': '#111111', 'lineColor': '#333333', 'fontSize': '11px'}}}%%
+flowchart LR
+  subgraph sources["Four places the pipeline reads"]
+    D["Cisco DNA Center export<br/>AP name, reachability, IPv4 address,<br/>radio MAC address, CDP neighbor text,<br/>lifecycle tags such as Under Maintenance"]
+    N["Huawei iMaster NCE export<br/>AP name, reachability, IPv4 address,<br/>radio MAC address — no switch port"]
+    L["LLDP neighbor export from the access switch<br/>what the switch sees on the wire:<br/>AP name, neighbor port, chassis MAC address"]
+    V["Microsoft Visio LAN drawing<br/>AP label text, interface port text,<br/>sometimes an IPv4 on the shape"]
+  end
+  S01["Step 01: one catalog row per AP identity<br/>raw columns kept for audit"]
+  S02["Step 02: inventory of shapes on each page"]
+  S03["Step 03: compare + bucket"]
+  D --> S01
+  N --> S01
+  L --> S01
+  V --> S02
+  S01 --> S03
+  S02 --> S03
