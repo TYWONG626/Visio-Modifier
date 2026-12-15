@@ -202,6 +202,7 @@ def main() -> int:
     p.add_argument("--site", action="append", default=[], help="Limit edits to this site (repeatable)")
     p.add_argument("--exclude", action="append", default=[], help="Skip this site (repeatable)")
     p.add_argument("--no-soft", action="store_true", help="Disable soft pairing/apply")
+    p.add_argument("--no-mixed", action="store_true", help="Require DNAC, NCE, and LLDP to be from the same day")
     p.add_argument(
         "--keep-days",
         default="",
