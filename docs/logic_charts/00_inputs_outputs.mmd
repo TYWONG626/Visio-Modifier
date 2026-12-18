@@ -1,0 +1,11 @@
+flowchart LR
+  subgraph in [Upload]
+    D["dnac"]
+    N["nce"]
+    L["lldp Excel"]
+    V["visio.zip"]
+  end
+  in --> P1["POST /route/run-to-compare"]
+  P1 --> Z1["Results: 01 02a 02b 03 + source_manifest.json"]
+  Z1 --> P2["POST /route/apply-edits"]
+  P2 --> Z2["Results + drawings edited .vsdx only"]

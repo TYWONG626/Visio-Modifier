@@ -1,0 +1,4 @@
+flowchart TD
+  SRV["Server PC: pip, API key, uvicorn :8000"] --> NET["Same network"]
+  CLI["Client: inputs, vsd to vsdx, prepare_inputs.py"] --> NET
+  NET --> DOCS["http://pc-name:8000/route/docs"]

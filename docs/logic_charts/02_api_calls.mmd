@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant C as Client
+  participant S as Server
+  C->>S: POST /route/run-to-compare
+  S-->>C: 202 job_id, poll, download, next
+  loop Until status done
+    C->>S: GET /route/jobs/id/progress
+    S-->>C: progress_event, status
+  end
+  C->>S: GET /route/jobs/id/download
+  S-->>C: Results zip (01-03)
+  Note over C: Review 03 Excel
+  C->>S: POST /route/apply-edits
+  S-->>C: 202 new job_id
+  C->>S: GET progress then download
+  S-->>C: Reports + edited .vsdx only

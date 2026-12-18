@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph ok [Layouts this set already handles]
+    OK1["Name + IP + port in one stack"]
+    OK2["Same texts inside one box or column"]
+  end
+  ok --> READ["02a one AP row → 03 pairs to catalog"]
+
+  subgraph bad [Often mismatches]
+    B1["New site style not like current campuses"]
+    B2["LEFT: AP name    …… long arrow ……    RIGHT: IP and port"]
+  end
+  bad --> RISK["Wrong IP/port attach, or unpaired AP"]
+  RISK --> REV["Read 03 Excel before POST /route/apply-edits"]
