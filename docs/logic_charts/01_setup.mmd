@@ -1,4 +1,6 @@
 flowchart TD
-  SRV["Server PC: pip, API key, uvicorn :8000"] --> NET["Same network"]
-  CLI["Client: inputs, vsd to vsdx, prepare_inputs.py"] --> NET
-  NET --> DOCS["http://pc-name:8000/route/docs"]
+  SRV["Server: API_KEY and uvicorn on port 8000"] --> NAME["Prints the Other PCs URL"]
+  CLI["Client: convert vsd, run prepare_inputs.py"] --> NET["Same network"]
+  NAME --> NET
+  NET --> DOCS["Open server PC name, port 8000, path /route/docs"]
+  DOCS --> AUTH["Authorize, then upload"]

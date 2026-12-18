@@ -2,128 +2,151 @@
 
 Last updated: 2026-12-18
 
-Compare Cisco DNAC, Huawei NCE, and LLDP with Visio drawings on one server PC, then write the text you select. Phase 1 (01–03) reports differences only. Phase 2 (04–05) edits drawings.
+This service compares Cisco DNAC, Huawei NCE, and LLDP with Visio drawings on one server PC, then writes the text you select. Phase 1 runs steps 01–03 and returns review files. Phase 2 runs steps 04–05 and edits drawings.
 
-Clients call `http://<pc-name>:8000/route/...`. Use the `Other PCs` URL printed when uvicorn starts. `GET /docs` redirects to `/route/docs`. Do not put the Wi-Fi address in the URL. Both PCs must be on the same network. Drawing styles outside the current site set can mismatch — see [Limits](#limits).
+| Item | Value |
+|------|--------|
+| Docs page | `http://<pc-name>:8000/route/docs` |
+| `<pc-name>` | The name printed on the uvicorn `Other PCs` line |
+| Also works on the server PC | `http://127.0.0.1:8000/route/docs` |
+| API root | `http://<pc-name>:8000/route` |
+| Auth | Header `X-API-Key`, except `GET /route` |
+| Network | Client and server on the same network |
 
-**Not in scope:** general Visio editing; LLDP JSON conversion on the server; drawing edits in phase 1; a guarantee on a brand-new drawing style.
+`GET /docs` and `GET /` redirect to `/route/docs`. The browser can use the server PC name. `call_api.py` requires that PC name plus the `/route` path. Drawing styles outside the current site set can mismatch. See [Limits](#limits).
+
+Out of scope: general Visio editing, converting LLDP JSON on the server, editing drawings during phase 1, and a guaranteed read of a drawing style that is not already in the current set.
 
 ## Resources
 
-| Method | Path | Use |
-|--------|------|-----|
-| GET | `/route` | Health check. No API key. |
-| POST | `/route/run-to-compare` | Start phase 1. Returns `job_id`. |
-| GET | `/route/jobs` | List jobs on this server process. |
-| GET | `/route/jobs/{job_id}` | Status: `queued`, `running`, `done`, `failed`. |
-| GET | `/route/jobs/{job_id}/progress` | Latest step and `done` / `total`. |
-| GET | `/route/jobs/{job_id}/log` | Text log. Default last 80 lines. |
-| GET | `/route/jobs/{job_id}/download` | Zip. Only when `status` is `done`. |
-| POST | `/route/apply-edits` | Start phase 2 from a finished compare job. |
-| DELETE | `/route/jobs/{job_id}` | Drop the job. See [Keep and delete](#keep-and-delete). |
+| Method | Path | Success | Use |
+|--------|------|---------|-----|
+| GET | `/route` | 200 JSON | Health check. No API key. |
+| POST | `/route/run-to-compare` | 202 | Start phase 1. Returns a compare `job_id`. |
+| GET | `/route/jobs` | 200 JSON | List jobs held by this server process. |
+| GET | `/route/jobs/{job_id}` | 200 JSON | One job: `queued`, `running`, `done`, or `failed`. |
+| GET | `/route/jobs/{job_id}/progress` | 200 JSON | Latest `progress_event` and `status`. |
+| GET | `/route/jobs/{job_id}/log` | 200 text | Log text. Query `tail` defaults to 80. |
+| GET | `/route/jobs/{job_id}/download` | 200 zip | Result zip. Ready only when `status` is `done`. |
+| POST | `/route/apply-edits` | 202 | Start phase 2 from a finished compare job. Returns a new `job_id`. |
+| DELETE | `/route/jobs/{job_id}` | 200 JSON | Drop one job. See [Keep and delete](#keep-and-delete). |
 
-![Two-phase call sequence](logic_charts/02_api_calls.png)
+![Phase 1 and phase 2 calls](logic_charts/02_api_calls.png)
 
-Docs page: **Authorize** → **Try it out** → **Execute**. Copy `job_id` from the 202 body. Follow `poll` / `download` / `next` in that body. When phase 1 is `done`, open the 03 workbook before `apply-edits`.
+Docs page sequence: **Authorize**, then open an operation, **Try it out**, **Execute**. Save `job_id` from the 202 body. Call the path in `poll` until `status` is `done`, then call the path in `download`. On a compare job, `next` names the apply call. Review `03_Catalog_vs_Visio_Compare.xlsx` before `POST /route/apply-edits`.
 
-| Code | Meaning |
-|------|---------|
-| 202 | Job accepted. Body has `job_id`, `poll`, `download`, and often `next`. |
-| 200 | Status, progress, log, list, or delete. |
-| 400 | Bad `categories`, or `keep_for` / `keep_unit` do not match. |
-| 401 | Missing or wrong `X-API-Key`. |
-| 404 | Unknown `job_id`. |
-| 409 | Download before `done`, or apply against a compare job that is missing, still running, or not phase `compare`. |
-| 500 | Server was started with no `API_KEY`. |
+| Code | When the API returns it |
+|------|-------------------------|
+| 202 | Compare or apply job accepted. |
+| 200 | Health, status, progress, log, list, download, or delete succeeded. |
+| 400 | Unknown `categories` value, or `keep_for` / `keep_unit` do not match. |
+| 401 | `X-API-Key` missing or different from the server `API_KEY`. |
+| 404 | `job_id` is not held by this server process. |
+| 409 | Download while the job is not `done`, or apply while the compare job is missing from the apply rules in that section. |
+| 500 | A protected call arrived and the server has no `API_KEY`. |
 
 ### Auth
 
 | Item | Value |
 |------|--------|
-| Header | `X-API-Key: <token>` |
-| Create token | `python -c "import secrets; print(secrets.token_urlsafe(32))"` on the server |
-| Set on server | `$env:API_KEY="…"` before uvicorn |
-| Docs UI | **Authorize** once; the key is sent on later Try it out calls |
-| 401 | Key missing or wrong |
-| 500 | uvicorn started with no `API_KEY` |
+| Header | `X-API-Key` |
+| Value | The same string as the server `API_KEY` environment variable |
+| Create | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| Docs UI | **Authorize** sends the key on later Try it out calls |
+| 401 body | `{"detail": "Invalid or missing API key"}` |
+| 500 body | `{"detail": "Server has no API_KEY configured. Set the API_KEY env var."}` |
 
-`GET /route` does not need the header. Every other path does.
+### GET /route
+
+No header. **200**
+
+```json
+{
+  "service": "ap-catalog-vs-visio-pipeline",
+  "status": "ok",
+  "docs": "/route/docs",
+  "auth": "Send X-API-Key header on every call.",
+  "workflow": "Phase 1 (run-to-compare) → review 03 Excel → Phase 2 (apply-edits with categories/sites)."
+}
+```
+
+The live body also lists each path under `endpoints`. `GET /route` says every call needs the key. In the running server, `GET /route` itself is open and every other `/route` path checks `X-API-Key`.
 
 ## Inputs
 
-| Source | Download | Recognized name |
-|--------|----------|-----------------|
-| DNAC | Device export, CSV or Excel | Starts with `Devices`, or contains `dnac` |
-| NCE | AP export, CSV or Excel | Contains `deviceinfo` |
-| LLDP | Job JSON | Contains `lldp` or `job` |
-| Visio | Site drawings | Zip named `visio.zip`, files inside are `.vsdx` |
+| Source | File you start from | How `prepare_inputs.py` recognizes it | Upload field |
+|--------|---------------------|----------------------------------------|--------------|
+| DNAC | Device export, CSV or Excel | Name starts with `Devices`, or contains `dnac` | `dnac` |
+| NCE | AP export, CSV or Excel | Name contains `deviceinfo` | `nce` |
+| LLDP | Job JSON, or neighbors Excel | JSON name contains `lldp` or `job`. Excel name starts with `lldp_job` or `lldp-job`, or a sheet name contains `neighbor` | `lldp` after conversion to neighbors Excel |
+| Visio | Site drawings | `call_api.py` requires the file name `visio.zip` | `visio` |
 
-Put those four in `server-run\client\inputs` (or `inputs\inbox`). `prepare_inputs.py` converts the LLDP JSON to Excel, glues switch ports onto the NCE export, and writes `inputs\by_date\YYYY-MM-DD\DNAC|NCE|LLDP\`. Upload the dated Excel files, not the raw JSON.
+Place DNAC, NCE, LLDP, and the drawings in `server-run\client\inputs`, or in `inputs\inbox`. `prepare_inputs.py` converts LLDP JSON to Excel, attaches switch ports to the NCE export, and writes:
 
-If the zip contains more than one folder named `Visio D-M-YYYY`, only the newest date is read. A zip that is one bundle, or a flat set of site folders, is read as that set. Folder or file names `old`, `archive`, `backup`, `decom`, or `discom` are skipped.
+`inputs\by_date\YYYY-MM-DD\DNAC|NCE|LLDP\`
 
-| Client step | Command or action |
-|-------------|-------------------|
-| 1. Drop the four sources | Files under `client\inputs` |
-| 2. Convert `.vsd` | `python convert_vsd_to_vsdx.py --folder "…" --overwrite` from `server-run\server` |
-| 3. Date and glue exports | `python prepare_inputs.py` from `server-run\client` |
-| 4. Open the API page | `http://<pc-name>:8000/route/docs` → Authorize → upload |
+Upload those dated Excel files. The docs page does not convert LLDP JSON.
+
+| Visio zip rule | Result |
+|----------------|--------|
+| Several folders named `Visio D-M-YYYY` | Only the newest date is read |
+| One dated bundle, or a flat tree of site folders | That tree is read |
+| Folder or file name contains `old`, `archive`, `backup`, `decom`, or `discom` | That path is skipped |
+
+`call_api.py` picks `inputs\visio.zip` by that exact name. The docs page and curl upload whatever file you put in the `visio` field. After conversion, the drawings inside the zip should be `.vsdx`.
+
+![From raw files to the two zips](logic_charts/00_inputs_outputs.png)
 
 ## Outputs
 
-Phase 1 returns five files and does not change a drawing.
+Phase 1 download is five files. Drawings are unchanged.
 
-| File | What you use it for |
-|------|---------------------|
-| `01_AP_Source_Catalog.xlsx` | One row per AP from DNAC, NCE, and LLDP |
-| `02a_Visio_Inventory.xlsx` | Name, port, and IP read from Visio |
-| `02b_Visio_AP_Vendor.xlsx` | Cisco or Huawei taken from the drawing |
-| `03_Catalog_vs_Visio_Compare.xlsx` | The review file. Read this before phase 2 |
-| `source_manifest.json` | Which file and which day each source used |
+| File | Use |
+|------|-----|
+| `01_AP_Source_Catalog.xlsx` | One catalog row per AP from DNAC, NCE, and LLDP |
+| `02a_Visio_Inventory.xlsx` | Name, port, and IP read from the uploaded drawings |
+| `02b_Visio_AP_Vendor.xlsx` | Cisco or Huawei read from the drawing legend |
+| `03_Catalog_vs_Visio_Compare.xlsx` | Catalog paired to Visio. Review this before phase 2 |
+| `source_manifest.json` | Source file name and export day for DNAC, NCE, and LLDP |
 
-Phase 2 adds `04_Visio_Update_Actions.xlsx` and `05_Visio_Followup_Report.xlsx`, plus only the `.vsdx` files step 04 changed. Unchanged drawings stay in your original zip. The server keeps `Name__OLD_<stamp>.vsdx` beside each edit; that backup is not in the zip.
-
-**Phase 1 zip**
+Phase 2 download repeats the `Results` folder, adds the 04 and 05 workbooks, and adds only the `.vsdx` files that step 04 edited. An edited file is a `.vsdx` that has a sibling named `Name__OLD_<stamp>.vsdx`. Those backup files stay on the server. Unchanged drawings stay in the zip you uploaded. Step 05 also writes `02a_Visio_Inventory_from_Vn.xlsx` from the edited drawings. Step 03 still pairs against `02a_Visio_Inventory.xlsx`.
 
 ```text
-pipeline_results_<job_id>.zip
+Phase 1  pipeline_results_<compare_job_id>.zip
 └── Results/
     ├── 01_AP_Source_Catalog.xlsx
     ├── 02a_Visio_Inventory.xlsx
     ├── 02b_Visio_AP_Vendor.xlsx
     ├── 03_Catalog_vs_Visio_Compare.xlsx
     └── source_manifest.json
-```
 
-**Phase 2 zip**
-
-```text
-pipeline_results_<job_id>.zip
+Phase 2  pipeline_results_<apply_job_id>.zip
 ├── Results/
-│   ├── (phase 1 files, still present)
+│   ├── (phase 1 files)
+│   ├── 02a_Visio_Inventory_from_Vn.xlsx
 │   ├── 04_Visio_Update_Actions.xlsx
 │   └── 05_Visio_Followup_Report.xlsx
 └── drawings/
-    └── <site>/…/*.vsdx    ← edited files only
+    └── <site>/…/*.vsdx     edited files only
 ```
+
+The download file name from the API is `pipeline_results_<job_id>.zip`. The file stored on the server is `pipeline_results.zip`.
 
 ### 03 review checklist
 
-| Column / field | Good look | When to hold apply |
-|----------------|-----------|--------------------|
-| AP name (catalog vs Visio) | Same AP, or only `_` / `-` path-separator difference | Names clearly different devices |
-| Visio IP | Matches the label next to that AP on the page | IP belongs to a neighbor AP |
-| Visio port | Matches the interface under that AP | Port glued across a long arrow to another AP |
-| Story / bucket | Matches what you see on the drawing | “Finished” or aligned while the page is wrong |
-| Site folder | Campus you meant to edit | Wrong campus mixed into the pair |
+| Check on the 03 row | Continue when | Hold apply for that site when |
+|---------------------|---------------|-------------------------------|
+| Catalog AP name and Visio AP name | Same name, or only `_` versus `-` in the path | The two names are different devices |
+| Visio IP | Same address as the label beside that AP | The IP belongs to a neighboring AP |
+| Visio port | Same interface as the text under that AP | The port was taken from a far arrow or a neighboring stack |
+| Story / bucket | Agrees with what the page shows | The row says aligned or finished while the page disagrees |
+| Site folder | The campus you intend to edit | Another campus is mixed into the row |
 
-If one campus looks wrong, use `site` or `exclude` on apply-edits, or fix the drawing and run compare again.
-
-![What you send and what comes back](logic_charts/00_inputs_outputs.png)
+When one campus fails this check, limit phase 2 with `site` or `exclude`, or redraw that campus and run phase 1 again.
 
 ## Server PC
 
-One computer hosts the API. In `server-run\server`:
+Run these commands in `server-run\server` on the PC that hosts the API:
 
 ```powershell
 pip install -r requirements.txt
@@ -132,68 +155,74 @@ $env:API_KEY="paste-the-string-here"
 python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 
-Leave the window open. This PC: [http://127.0.0.1:8000/route/docs](http://127.0.0.1:8000/route/docs). Other PCs: the `Other PCs` URL from that window. Restarting uvicorn clears the in-memory job list; old `job_id` values return 404.
+Keep that window open. The process stores jobs in memory. After uvicorn restarts, an earlier `job_id` returns 404.
 
-![Two PCs](logic_charts/01_setup.png)
+| Who opens the page | URL |
+|--------------------|-----|
+| The server PC | `http://127.0.0.1:8000/route/docs` |
+| Another PC | The `Other PCs` line printed when uvicorn starts, `http://<this-PC-name>:8000/route/docs` |
+
+![Server, client, and the docs URL](logic_charts/01_setup.png)
 
 ## Client PC
 
-1. Copy the DNAC export, NCE export, LLDP JSON, and drawings into `server-run\client\inputs`.
-2. Convert `.vsd` to `.vsdx` before you zip. From `server-run\server` (Aspose license next to the script, or Visio installed):
+1. Copy the DNAC export, the NCE export, the LLDP JSON, and the drawings into `server-run\client\inputs`.
+2. Convert `.vsd` to `.vsdx` before you zip the drawings. From `server-run\server`, with `Aspose.License.txt` beside the script or with Visio installed:
 
 ```powershell
 python convert_vsd_to_vsdx.py --folder "path\to\the drawings" --overwrite
 ```
 
-A `.vsd` can still be read. The blank-icon check is unreliable on `.vsd`. After conversion, zip the `.vsdx` tree as `visio.zip`.
+   Then zip the `.vsdx` tree. For `call_api.py`, name that zip `visio.zip`.
 
-3. In `server-run\client`:
+3. From `server-run\client`:
 
 ```powershell
 python prepare_inputs.py
 ```
 
-A second run the same day replaces that day's file. If you drop only one source, the other two stay on their older days. Mixed days are normal.
+   A second run on the same day replaces that day's dated file. A run that drops only one source keeps the other two on their earlier days. Mixed days are accepted when `allow_mixed` is blank or `true`.
 
-4. Open the `Other PCs` URL, authorize, and upload `visio.zip` plus the three dated Excel files from `inputs\by_date`.
+4. Open the docs URL, click **Authorize**, and paste the server key. Upload the zip and the three dated Excel files. Poll until `done`, download the phase 1 zip, review the 03 workbook, then submit phase 2.
 
-Optional script (server already running; do not print the key into a shared log):
+Optional client script, after the server is running:
 
 ```powershell
 pip install requests
-python call_api.py --address http://<pc-name>:8000 --key YOUR_KEY
+python call_api.py --address http://<pc-name>:8000/route --key YOUR_KEY
 ```
+
+`call_api.py` requires the path `/route` and a PC name. An address of `http://<pc-name>:8000` without `/route` is rejected by the script. Keep the key out of shared logs.
 
 ## POST /route/run-to-compare
 
-Starts steps 01–03. Multipart form.
+Runs steps 01–03. Request type: `multipart/form-data`.
 
 | Field | Required | Value |
-|-------|----------|--------|
-| `visio` | Yes | Zip of `.vsdx` |
+|-------|----------|-------|
+| `visio` | Yes | Zip of the drawings |
 | `dnac` | Yes | DNAC CSV or Excel |
-| `nce` | Yes | NCE CSV or Excel. Prefer the glued file from `prepare_inputs.py` |
-| `lldp` | Yes | LLDP neighbors Excel, not the JSON |
-| `soft` | No | Blank or `true` (default). `false` turns soft pairing off |
-| `allow_mixed` | No | Blank or `true` (default). `false` requires DNAC, NCE, and LLDP on the same day |
-| `keep_for` | No | Whole number. Blank keeps server files until DELETE |
-| `keep_unit` | With `keep_for` | `days` or `hours`. Not minutes |
+| `nce` | Yes | NCE CSV or Excel. Use the file `prepare_inputs.py` glued with LLDP when that file exists |
+| `lldp` | Yes | LLDP neighbors Excel |
+| `soft` | No | Blank or `true`: soft pairing on. `false`: soft pairing off |
+| `allow_mixed` | No | Blank or `true`: mixed export days allowed. `false`: DNAC, NCE, and LLDP must share one day |
+| `keep_for` | No | Whole number. Blank keeps server files until DELETE. `0` means the same as blank |
+| `keep_unit` | When `keep_for` is set | `days` or `hours` |
 
-**202** — follow `poll`, then `download`. `next` points at apply-edits after you review 03.
+**202**
 
 ```json
 {
   "job_id": "abc123def456",
   "phase": "compare",
   "status": "queued",
-  "message": "Phase 1 (01→03) started. …",
   "poll": "/route/jobs/abc123def456",
   "download": "/route/jobs/abc123def456/download",
   "next": "POST /route/apply-edits  ({\"compare_job_id\": \"abc123def456\", ...})"
 }
 ```
 
-`curl.exe` example (Windows; replace paths and key):
+`status` in the 202 body is the value at accept time. The worker then sets `running`. Follow `poll` with this same `job_id`.
 
 ```powershell
 curl.exe -X POST "http://<pc-name>:8000/route/run-to-compare" `
@@ -204,11 +233,32 @@ curl.exe -X POST "http://<pc-name>:8000/route/run-to-compare" `
   -F "lldp=@LLDP_job_217.xlsx"
 ```
 
+| 400 detail | Cause |
+|------------|--------|
+| `keep_unit needs keep_for. Leave both blank to keep the files.` | `keep_unit` set and `keep_for` blank |
+| `keep_unit must be "days" or "hours".` | Unit is missing or is not one of those two words |
+| `keep_for must be a whole number, or blank to keep the files.` | `keep_for` is not an integer |
+| `keep_for cannot be negative.` | `keep_for` is below 0 |
+
 ## Watch a job
 
 ### GET /route/jobs/{job_id}
 
-**200** when the compare job has finished:
+**200** fields:
+
+| Field | Meaning |
+|-------|---------|
+| `job_id` | Id of this job |
+| `phase` | `compare` or `apply` |
+| `parent_job_id` | Compare id on an apply job. `null` on a compare job |
+| `status` | `queued`, `running`, `done`, or `failed` |
+| `started_at` / `finished_at` | Unix time, or `null` before that moment |
+| `error` | Empty, or the failure text. A pipeline failure uses `pipeline exit code <n>` |
+| `result_zip` | `pipeline_results.zip` when the zip exists, otherwise `null` |
+| `log_lines` | Number of log lines kept in memory |
+| `progress` | Last log line |
+| `progress_event` | Latest parsed `PROGRESS` object, or `null` |
+| `keep_for` / `keep_unit` / `delete_after` | Retention set on the job |
 
 ```json
 {
@@ -218,20 +268,22 @@ curl.exe -X POST "http://<pc-name>:8000/route/run-to-compare" `
   "status": "done",
   "error": "",
   "result_zip": "pipeline_results.zip",
-  "log_lines": 420,
   "progress": "03 exclusive 1:1 assignment",
   "progress_event": {
     "step": "03",
     "message": "scoring",
     "done": 1800,
-    "total": 1800
+    "total": 1800,
+    "ts": 1766030000.0
   }
 }
 ```
 
+**404:** `{"detail": "Unknown job_id"}`
+
 ### GET /route/jobs/{job_id}/progress
 
-Short poll. `progress_event` is `null` until the first `PROGRESS` line.
+**200** while a drawing read is still running:
 
 ```json
 {
@@ -242,17 +294,26 @@ Short poll. `progress_event` is `null` until the first `PROGRESS` line.
     "step": "02a",
     "message": "02a reading Visio drawings",
     "done": 40,
-    "total": 120
+    "total": 120,
+    "ts": 1766030000.0
   },
-  "last_log": "02a reading 120 drawing(s) with 8 worker(s)"
+  "last_log": "02a reading 120 drawing(s) with 8 worker(s)",
+  "started_at": 1766029900.0,
+  "finished_at": null
 }
 ```
 
-`last_log` can still name one AP while accuracy, sheets, or Excel save continue. `status` stays `running` until the process exits. Download only after `done`. Large sets spend a long time on 02a, 03, and 04; a quiet log is usually still working.
+`progress_event` is `null` until the pipeline prints its first `PROGRESS` line. `last_log` can stay on one AP while step 05 still builds sheets and saves Excel. `status` remains `running` until the process exits. Call download only when `status` is `done`.
 
 ### GET /route/jobs/{job_id}/log
 
-Plain text. `tail` defaults to 80; `tail=0` returns the full log.
+| Query | Result |
+|-------|--------|
+| omitted, or `tail=80` | Last 80 lines |
+| `tail=20` | Last 20 lines |
+| `tail=0` | Full log |
+
+Response type: `text/plain`.
 
 ```text
 01 catalog built — 2100 rows
@@ -263,24 +324,30 @@ Plain text. `tail` defaults to 80; `tail=0` returns the full log.
 
 ### GET /route/jobs/{job_id}/download
 
-Returns `pipeline_results_{job_id}.zip`. **409** while status is not `done`.
+**200:** zip, file name `pipeline_results_<job_id>.zip`.
+
+**409** while the job is not ready:
+
+```json
+{ "detail": "Job is running, not ready for download" }
+```
 
 ### GET /route/jobs
 
-Lists every job still held by this process (same fields as the status summary).
+**200:** a JSON array. Each item has the same fields as `GET /route/jobs/{job_id}`.
 
 ## POST /route/apply-edits
 
-Starts steps 04–05 on the compare job's files.
+Runs steps 04–05 on the files kept by a finished compare job.
 
 | Field | Required | Value |
-|-------|----------|--------|
-| `compare_job_id` | Yes | `job_id` from phase 1 |
-| `categories` | No | Blank or `all`: name, IP, port, and path separators. Or `ap_name`, `ap_ip`, `ap_port`, `path_separators` |
-| `site` | No | Repeat to limit site folders. Empty = every site |
-| `exclude` | No | Repeat to skip site folders |
-| `soft` | No | Same as phase 1. Blank keeps soft apply on |
-| `allow_mixed` | No | Same as phase 1 |
+|-------|----------|-------|
+| `compare_job_id` | Yes | `job_id` from a compare job whose `status` is `done` |
+| `categories` | No | Blank or `all`: name, IP, port, and path separators. Or a comma list of `ap_name`, `ap_ip`, `ap_port`, `path_separators` |
+| `site` | No | Repeat the field to keep only those site folders. Empty means every site |
+| `exclude` | No | Repeat the field to skip those site folders |
+| `soft` | No | Same meaning as phase 1. Blank leaves soft apply on |
+| `allow_mixed` | No | Same meaning as phase 1 |
 | `keep_for`, `keep_unit` | No | Same rule as phase 1 |
 
 **202**
@@ -296,7 +363,17 @@ Starts steps 04–05 on the compare job's files.
 }
 ```
 
-Poll and download the **new** `job_id`. **409** if `compare_job_id` is unknown, still running, failed, or not a compare job.
+Poll and download the new `job_id`. The compare `job_id` still downloads the phase 1 zip.
+
+**400:** `{"detail": "Unknown category(ies): ['name']. Valid: ['all', 'ap_ip', 'ap_name', 'ap_port', 'path_separators']"}`
+
+**409** examples:
+
+```json
+{ "detail": "Unknown compare job_id: abc123def456" }
+{ "detail": "compare job abc123def456 is running, not done" }
+{ "detail": "job abc123def456 is phase 'apply', not 'compare'" }
+```
 
 ```powershell
 curl.exe -X POST "http://<pc-name>:8000/route/apply-edits" `
@@ -306,88 +383,102 @@ curl.exe -X POST "http://<pc-name>:8000/route/apply-edits" `
   -F "site=CLPE-OCG"
 ```
 
-Use `site` when only one campus looks correct in 03. Use `exclude` when one campus still needs a person.
+| Choice | Use |
+|--------|-----|
+| `categories` omitted | Writes name, IP, port, and path separators for the sites that pass the filters |
+| `categories=ap_ip,ap_port` | Writes only those fields |
+| `site=CLPE-OCG` | Edits only that site folder |
+| `exclude=CLPE-OCG` | Edits every site except that folder |
 
 ## Steps
 
-| Step | Does | Main output | What you do |
-|------|------|-------------|-------------|
-| 01 | Merge DNAC, NCE, LLDP into one catalog | `01_AP_Source_Catalog.xlsx` | Confirm export days in `source_manifest.json` if mixed |
-| 02a | Read Visio name, interface port, IP | `02a_Visio_Inventory.xlsx` | Spot-check a few APs against the page |
-| 02b | Cisco or Huawei from the drawing legend | `02b_Visio_AP_Vendor.xlsx` | Needed for migration-style stories in 03 |
-| 03 | Pair catalog rows to Visio rows | `03_Catalog_vs_Visio_Compare.xlsx` | Full review before phase 2 |
-| 04 | Copy drawings, write chosen categories | Edited `.vsdx` + `04_Visio_Update_Actions.xlsx` | Limit with `site` / `exclude` / `categories` |
-| 05 | Finished, or still needs a person | `05_Visio_Followup_Report.xlsx` | Treat “finished” as post-edit status, not proof of a perfect read |
+| Step | Input | Output | Your action |
+|------|-------|--------|-------------|
+| 01 | Dated DNAC, NCE, and LLDP | `01_AP_Source_Catalog.xlsx` and `source_manifest.json` | Check the source file and day when the three exports come from different days |
+| 02a | Uploaded Visio drawings | `02a_Visio_Inventory.xlsx` | Spot-check name, IP, and port against the page |
+| 02b | The same drawings | `02b_Visio_AP_Vendor.xlsx` | Used by step 03 for Cisco and Huawei stories |
+| 03 | Catalog and 02a inventory | `03_Catalog_vs_Visio_Compare.xlsx` | Review before any drawing is edited |
+| 04 | 03 results and the drawings | Edited `.vsdx` and `04_Visio_Update_Actions.xlsx` | Choose categories, and optionally `site` or `exclude` |
+| 05 | Edited drawings and the compare results | `05_Visio_Followup_Report.xlsx` | A finished row describes the post-edit report |
 
-01–03 = compare. 04–05 = apply after that review.
-
-![Steps](logic_charts/03_steps.png)
+![Steps 01 to 05](logic_charts/03_steps.png)
 
 ## Keep and delete
 
-Blank `keep_for` keeps temp files until you delete them. `DELETE /route/jobs/{compare_job_id}` removes those files. Deleting only the apply `job_id` forgets that job and leaves the files (the compare job owns the folder). A running job is not removed by the keep-for clock.
+| Action | Result |
+|--------|--------|
+| `keep_for` blank | Files stay until you delete the compare job |
+| `keep_for` with `days` or `hours` | After the job finishes, the clock starts. A running job is not removed by that clock |
+| `DELETE /route/jobs/{compare_job_id}` | Forgets the compare job and removes its temp folder |
+| `DELETE /route/jobs/{apply_job_id}` | Forgets the apply job. The compare job still owns the folder, so the files remain |
 
-**200:** `{ "deleted": "abc123def456" }`
+**200:** `{"deleted": "abc123def456"}`
+
+**404:** `{"detail": "Unknown job_id"}`
 
 ## Common failures
 
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| Browser cannot open `/route/docs` | Wrong host, or different network | Use the `Other PCs` PC name; same network as the server |
-| 401 on every call | Key not set, or Authorize not used | Set `$env:API_KEY` on the server; paste the same key in Authorize |
-| 500 on first protected call | uvicorn started with empty `API_KEY` | Export the key, restart uvicorn |
-| 409 on download | Job still `running` or `failed` | Poll until `done`; read `/log` if failed |
-| 409 on apply-edits | Compare job missing, not `done`, or not phase `compare` | Finish phase 1 first; use that `job_id` as `compare_job_id` |
-| Empty or wrong LLDP ports | Raw JSON uploaded on the docs page | Run `prepare_inputs.py`; upload the neighbors Excel |
-| Many “missing AP icon” on pages that have icons | Drawings still `.vsd` | Convert with `convert_vsd_to_vsdx.py`, re-zip, re-run compare |
-| Wrong IP/port on a new campus | Drawing style not like the current set | Spot-check 03; `exclude` that site or redraw closer stacks |
-| 404 on an old `job_id` | uvicorn restarted | Jobs are in-memory only; start a new compare |
+| Symptom | Cause | Fix |
+|---------|--------|-----|
+| Browser cannot open the docs page | Wrong host, or the client is on another network | Open the `Other PCs` URL on the same network as the server |
+| `call_api.py` prints `Call the server through /route.` | `--address` is missing `/route` | Use `http://<pc-name>:8000/route` |
+| 401 on a protected call | Header missing, or the key differs from the server | Set `API_KEY` on the server and send the same value |
+| 500 on the first protected call | uvicorn started with an empty `API_KEY` | Set the key and start uvicorn again |
+| 409 on download | `status` is still `running` or `failed` | Poll until `done`. If `failed`, read `/log` |
+| 409 on apply-edits | Compare id is unknown, not `done`, or not a compare job | Finish phase 1 and send that id as `compare_job_id` |
+| LLDP ports empty | Raw JSON was uploaded to the docs page | Run `prepare_inputs.py` and upload the neighbors Excel |
+| Missing-icon notes on pages that show an icon | Drawings are still `.vsd` | Convert to `.vsdx`, zip again, and run phase 1 again |
+| IP or port belongs to a neighbor on a new campus | Drawing layout is outside the current set | Hold that site in phase 2 and review the 03 rows |
+| 404 for a `job_id` that worked earlier | uvicorn was restarted | Start a new compare. Jobs live only in the running process |
+| Log sits on one AP line | Step 05 is still writing sheets or saving Excel | Wait until `status` is `done` |
 
 ## Limits
 
-Wrong Visio reads can put the wrong IP or port on an AP. Phase 2 will write that text if you apply without checking 03.
+A wrong Visio read can attach the wrong IP or port. Phase 2 writes the selected fields from that compare result.
 
 ### Network and files
 
-| Limit | What happens |
-|-------|----------------|
-| Different network or wrong URL | Client cannot reach `/route/docs` |
-| Raw LLDP JSON on the docs page | Neighbors sheet wrong or empty |
+| Limit | Result |
+|-------|--------|
+| Client on another network | `/route/docs` does not open |
+| Page address | Use the `Other PCs` PC name and `/route/docs` |
+| `call_api.py` address | PC name plus `/route`. The script rejects a missing `/route` path and rejects a Wi-Fi IP |
+| Raw LLDP JSON in the `lldp` field | The neighbors workbook is not created by the server |
 | Several `Visio D-M-YYYY` folders in one zip | Only the newest date is read |
-| Paths named old, archive, backup, decom, discom | Skipped on purpose |
-| Restart uvicorn | Old `job_id` → 404 |
+| Path name contains old, archive, backup, decom, or discom | That drawing is skipped |
+| uvicorn restart | Earlier jobs return 404 |
 
 ### File format
 
-| Limit | What happens |
-|-------|----------------|
-| `.vsd` left as `.vsd` | Text readable; blank-icon check often wrong |
-| No Aspose license / incomplete convert | Drawing can look empty |
-| Converted `.vsdx` | Expected input for accurate icon and text reads |
+| Limit | Result |
+|-------|--------|
+| Drawing left as `.vsd` | Text can still be read. The blank-icon check is unreliable, so a missing-icon note can be false |
+| Aspose convert without a license | Evaluation mode reads only part of the first page, so the converted file can look empty |
+| Converted `.vsdx` | Expected input for the icon check and the text read |
 
 ### Drawing style
 
-The reader expects AP name, IP, and switch port close together: one vertical stack, one box, or one column under the AP. Short connectors near that stack match the current set.
+The reader joins an AP name, an IP, and a switch port when those texts sit in one vertical stack, in one box, or in one column under the AP. A short connector beside that group matches the current set.
 
-| Situation | Risk |
-|-----------|------|
-| Entire new site Visio whose style is not like any campus in the current set | Wrong attach, or unpaired AP |
-| Name on the left side of the page; IP and port on the right; only long arrows between them | Port or IP glues to a different AP |
-| Labels in a table, legend, or far callout | Ignored, or paired to the nearest wrong shape |
-| Several APs in one box; leftover ports ordered only by position | Order can disagree with a human read |
-| “decom” / “old” as freehand page text only | AP still read; retirement uses folder, file, and page-tab names |
+| Situation | Result the compare can produce |
+|-----------|--------------------------------|
+| A new site whose layout is unlike the campuses already in the set | The AP stays unpaired, or the IP or port is taken from another AP |
+| AP name on the left of the page, IP and port on the right, joined only by a long arrow | The port or IP is attached to a different name |
+| Labels in a table, a legend, or a callout far from the icon | The text is ignored, or it is attached to the nearest wrong shape |
+| Several APs in one box, and leftover ports ordered only by position | The order can differ from a manual read |
+| The words decom or old drawn as free text on the page | The AP is still read. Skip rules use the folder name, the file name, and the page-tab name |
 
-![When a drawing may mismatch](logic_charts/04_drawing_limits.png)
+![Layouts that pair, and layouts that need a manual check](logic_charts/04_drawing_limits.png)
 
-On a new or messy site: download phase 1, open `03_Catalog_vs_Visio_Compare.xlsx`, spot-check that site. If pairs look wrong, use `site` / `exclude`, or fix the layout and compare again. A “finished” line in step 05 is not proof that every new-style page was read correctly.
+On a new or messy site, download phase 1 and check that site in `03_Catalog_vs_Visio_Compare.xlsx` before apply. A finished line in the step 05 report does not confirm that a new layout was read correctly.
 
 ### Pairing and apply
 
-| Limit | What happens |
-|-------|----------------|
-| Catalog and Visio disagree | 03 reports it; you choose what phase 2 writes |
-| Soft on (default) | Extra candidates can pass — read the story column |
-| Soft off | Fewer pairs; some true matches may drop |
-| Blank `categories` | Writes name, IP, port, and path separators for allowed sites |
-| Path separators only (`_` vs `-`) | Same AP name when the rest matches |
-| Site alias in this build | ST1 ↔ SWS only (score 0.99). No other automatic site aliases |
+| Limit | Result |
+|-------|--------|
+| Catalog and Visio disagree | Step 03 reports the difference. Phase 2 writes only the fields you select |
+| `soft` blank or `true` | Soft pairing stays on. Read the story column for extra candidates |
+| `soft=false` | Fewer pairs. A true match can drop |
+| `categories` blank | Name, IP, port, and path separators are written for the sites allowed by `site` and `exclude` |
+| Names that differ only by `_` or `-` | Treated as the same AP name |
+| Site alias | ST1 and SWS only, score 0.99 |
